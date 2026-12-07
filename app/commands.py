@@ -97,6 +97,16 @@ class Commands:
                 i += 1
         return response
 
+    @staticmethod
+    def LLEN(args: list[bytes], request_ms: int) -> bytes:
+        key = args[0]
+        if key not in Config.data: 
+            return b":0\r\n"
+        dq, meta = Config.data[key]
+        if meta["type"] != 'lists':
+            return b"-WRONGTYPE Operation against a key holding the wrong kind of value\r\n"
+        return f":{len(dq)}\r\n".encode()
+
 COMMAND_REGISTRY = {
     'ping': Commands.PING,
     'echo': Commands.ECHO,
@@ -105,4 +115,5 @@ COMMAND_REGISTRY = {
     'rpush': Commands.RPUSH,
     'lpush': Commands.LPUSH,
     'lrange': Commands.LRANGE,
+    'llen': Commands.LLEN,
 }
