@@ -599,6 +599,38 @@ class Commands:
             bit_cnt += val[i].bit_count()
         return f":{bit_cnt}\r\n".encode()
 
+    @staticmethod
+    def BITOP(args: list[bytes], request_ms: int) -> bytes:
+        op, dst, keys = args[0], args[1], args[2:]
+        num_bytes = 0
+        stop = False
+        ans = None
+        for key in keys:
+            if key not in Config.data:
+                if op == b'AND':
+                    ans = bytes()
+                    stop = True
+                continue
+            val, meta = Config.data[key]
+            if meta["type"] != "string":
+                return b"-WRONGTYPE Operation against a key holding the wrong kind of value\r\n"
+            num_bytes = max(num_bytes, len(val))
+            if stop: continue
+            if ans is None:
+                ans = val
+            elif op == b'AND':
+                n = min(len(ans), len(val))
+                ans = bytes(ans[i] & val[i] for i in range(n))
+            elif op == b'OR':
+                n = max(len(ans), len(val))
+                def helper(i, ans, val):
+                    if i < len(ans) and i < len(val): return ans[i] | val[i]
+                    if i < len(ans): return ans[i]
+                    return val[i]
+                ans = bytes(helper(i, ans, val) for i in range(n))
+        Config.data[dst] = [ans, {"type": "string", "update_ms": request_ms}]
+        return f":{num_bytes}\r\n".encode()
+
 COMMAND_REGISTRY = {
     'ping': Commands.PING,
     'echo': Commands.ECHO,
@@ -639,4 +671,5 @@ COMMAND_REGISTRY = {
     'getbit': Commands.GETBIT,
     'strlen': Commands.STRLEN,
     'bitcount': Commands.BITCOUNT,
+    'bitop': Commands.BITOP,
 }
