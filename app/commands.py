@@ -298,6 +298,27 @@ class Commands:
         thread_config.in_multi = True
         return b"+OK\r\n"
 
+    @staticmethod
+    def EXEC(args: list[bytes], request_ms: int) -> bytes:
+        response = b"-ERR EXEC without MULTI\r\n"
+        if thread_config.in_multi:
+            thread_config.in_multi = False
+            for watched_key, val in thread_config.watched_keys.items():
+                if val is not None and (watched_key not in Config.data or val != Config.data[watched_key][1]["update_ms"]):
+                    response = b"*-1\r\n"
+                    break
+                if val is None and watched_key in Config.data:
+                    response = b"*-1\r\n"
+                    break
+            else:
+                response = f"*{len(thread_config.queue)}\r\n".encode()
+                while thread_config.queue:
+                    request, rqst_ms = thread_config.queue.popleft()
+                    response += build_response(request, rqst_ms)
+            thread_config.watched_keys = {}
+            thread_config.queue = deque()
+        return response
+
 COMMAND_REGISTRY = {
     'ping': Commands.PING,
     'echo': Commands.ECHO,
@@ -315,4 +336,5 @@ COMMAND_REGISTRY = {
     'xread': Commands.XREAD,
     'incr': Commands.INCR,
     'multi': Commands.MULTI,
+    'exec': Commands.EXEC,
 }
