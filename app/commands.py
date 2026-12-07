@@ -346,6 +346,16 @@ class Commands:
         thread_config.watched_keys = {}
         return b"+OK\r\n"
 
+    @staticmethod
+    def INFO(args: list[bytes], request_ms: int) -> bytes:
+        role = "slave" if Config.replica else "master"
+        infos = [f"role:{role}", f"master_replid:{Config.replication_id}", f"master_repl_offset:{Config.replication_offset}"]
+        if len(args) > 0 and args[0] == b"replication":
+            info = "\r\n".join(infos)
+        else:
+            info = infos[0]
+        return f"${len(info)}\r\n{info}\r\n".encode()
+
 COMMAND_REGISTRY = {
     'ping': Commands.PING,
     'echo': Commands.ECHO,
@@ -367,4 +377,5 @@ COMMAND_REGISTRY = {
     'discard': Commands.DISCARD,
     'watch': Commands.WATCH,
     'unwatch': Commands.UNWATCH,
+    'info': Commands.INFO,
 }
