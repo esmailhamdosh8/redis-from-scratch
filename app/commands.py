@@ -5,11 +5,14 @@ import time
 import math
 import bisect
 import os
+import hashlib
 
 def build_response(request: list[bytes], request_ms: int) -> bytes:
     command, *args = request
     command = command.decode('utf-8').lower()
     command_func = COMMAND_REGISTRY.get(command)
+    if not thread_config.auth and command != "auth":
+        return b"-NOAUTH Authentication required.\r\n"
     if len(Config.thread_channels[thread_config.conn]) >= 1 and command not in Config.subscribe_commands:
         response = f"-ERR Can't execute '{command}': only (P|S)SUBSCRIBE / (P|S)UNSUBSCRIBE / PING / QUIT / RESET are allowed in this context\r\n".encode()
     elif thread_config.in_multi and command not in Config.allowed_inside_multi:
@@ -705,6 +708,32 @@ class Commands:
             response += f"${len(name)}\r\n".encode() + name + b"\r\n"
         return response
 
+    @staticmethod
+    def ACL(args: list[bytes], request_ms: int) -> bytes:
+        n = len(args)
+        if n == 1 and args[0] == b'WHOAMI':
+            user = thread_config.user
+            return f"${len(user)}\r\n{user}\r\n".encode()
+        elif n == 2 and args[0] == b'GETUSER':
+            user = args[1].decode()
+            if user in Config.users:
+                nopass = b"*0\r\n"
+                user_password = Config.users[user]["password"]
+                password = f"*1\r\n${len(user_password)}\r\n{user_password}\r\n".encode()
+            else:
+                nopass = b"*1\r\n$6\r\nnopass\r\n"
+                password = b"*0\r\n"
+            return b"*4\r\n$5\r\nflags\r\n" + nopass + b"$9\r\npasswords\r\n" + password
+        elif n == 3 and args[0] == b'SETUSER':
+            user = args[1].decode()
+            if user == "default":
+                Config.DEFAULT_AUTH = False
+            if user == thread_config.user:
+                thread_config.auth = True
+            digest = hashlib.sha256(args[2][1:]).hexdigest()
+            Config.users[user] = {"password": digest}
+            return b"+OK\r\n"
+
 COMMAND_REGISTRY = {
     'ping': Commands.PING,
     'echo': Commands.ECHO,
@@ -750,4 +779,5 @@ COMMAND_REGISTRY = {
     'geopos': Commands.GEOPOS,
     'geodist': Commands.GEODIST,
     'geosearch': Commands.GEOSEARCH,
+    'acl': Commands.ACL,
 }
