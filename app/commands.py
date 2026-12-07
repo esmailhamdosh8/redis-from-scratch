@@ -440,6 +440,17 @@ class Commands:
         + channel +\
         f"\r\n:{len(Config.thread_channels[thread_config.conn])}\r\n".encode()
 
+    @staticmethod
+    def PUBLISH(args: list[bytes], request_ms: int) -> bytes:
+        channel = args[0]
+        message = args[1]
+        ans = 0
+        for conn, channels in Config.thread_channels.items():
+            if channel in channels:
+                ans += 1
+                conn.sendall(f"*3\r\n$7\r\nmessage\r\n${len(channel)}\r\n".encode() + channel + f"\r\n${len(message)}\r\n".encode() + message + b"\r\n")
+        return f":{ans}\r\n".encode()    
+
 
 COMMAND_REGISTRY = {
     'ping': Commands.PING,
@@ -469,4 +480,5 @@ COMMAND_REGISTRY = {
     'config': Commands.CONFIG,
     'keys': Commands.KEYS,
     'subscribe': Commands.SUBSCRIBTE,
+    'publish': Commands.PUBLISH,
 }
