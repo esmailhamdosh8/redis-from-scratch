@@ -231,6 +231,48 @@ class Commands:
                 response += f"${len(key)}\r\n".encode() + key + f"\r\n${len(val)}\r\n".encode() + val + b"\r\n"
         return response
 
+    @staticmethod
+    def XREAD(args: list[bytes], request_ms: int) -> bytes:
+        block_ms = -1 if args[0] == b"streams" else int(args[1])
+        start_of_keys = 1 if args[0] == b"streams" else 3
+        m = (len(args) - start_of_keys) // 2    
+        response = f"*{m}\r\n".encode()
+        for i in range(m):
+            stream_key = args[start_of_keys + i]
+            if stream_key in Config.data and Config.data[stream_key][1]["type"] != 'stream':
+                return b"-WRONGTYPE Operation against a key holding the wrong kind of value\r\n"
+
+        for i in range(m):
+            stream_key = args[start_of_keys + i]
+            entry_id = args[start_of_keys + i + m]
+            stream = Config.data[stream_key][0] if stream_key in Config.data else []
+            if entry_id == b"$":
+                if stream:
+                    milli, seq = stream[-1][0], stream[-1][1]
+                else:
+                    milli, seq = 0, 0
+            else:
+                milli, _, seq = entry_id.partition(b"-")
+                milli, seq = int(milli), int(seq)
+            deadline = time.time() * 1000 + block_ms if block_ms != 0 else math.inf
+            while True:
+                n = len(stream)
+                start_index = bisect.bisect_right(stream, (milli, seq), key=lambda x: (x[0], x[1]))
+                if block_ms == -1 or start_index != n:
+                    response += f"*2\r\n${len(stream_key)}\r\n".encode() + stream_key + f"\r\n*{n - start_index}\r\n".encode()
+                    for i in range(start_index, n):
+                        entry_id = f"{stream[i][0]}-{stream[i][1]}"
+                        entry = stream[i][2]
+                        response += f"*2\r\n${len(entry_id)}\r\n{entry_id}\r\n*{2 * len(entry)}\r\n".encode()
+                        for key, val in entry.items():
+                            response += f"${len(key)}\r\n".encode() + key + f"\r\n${len(val)}\r\n".encode() + val + b"\r\n"
+                    break
+                elif time.time() * 1000 > deadline:
+                    return b"*-1\r\n"
+                else:
+                    time.sleep(0.01)
+        return response
+
 COMMAND_REGISTRY = {
     'ping': Commands.PING,
     'echo': Commands.ECHO,
@@ -245,4 +287,5 @@ COMMAND_REGISTRY = {
     'type': Commands.TYPE,
     'xadd': Commands.XADD,
     'xrange': Commands.XRANGE,
+    'xread': Commands.XREAD,
 }
