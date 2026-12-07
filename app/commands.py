@@ -582,6 +582,23 @@ class Commands:
             return b"-WRONGTYPE Operation against a key holding the wrong kind of value\r\n"
         return f":{len(val)}\r\n".encode()
 
+    @staticmethod
+    def BITCOUNT(args: list[bytes], request_ms: int) -> bytes:
+        key = args[0]
+        if key not in Config.data: return b":0\r\n"
+        val, meta = Config.data[key]
+        if meta["type"] != "string":
+            return b"-WRONGTYPE Operation against a key holding the wrong kind of value\r\n"
+        if len(args) == 1:
+            bit_count = sum(byte.bit_count() for byte in val)
+            return f":{bit_count}\r\n".encode()
+        start, end = int(args[1]), int(args[2])
+        if start >= len(val) or start > end: return b":0\r\n"
+        bit_cnt = 0
+        for i in range(start, min(end + 1, len(val))):
+            bit_cnt += val[i].bit_count()
+        return f":{bit_cnt}\r\n".encode()
+
 COMMAND_REGISTRY = {
     'ping': Commands.PING,
     'echo': Commands.ECHO,
@@ -621,4 +638,5 @@ COMMAND_REGISTRY = {
     'setbit': Commands.SETBIT,
     'getbit': Commands.GETBIT,
     'strlen': Commands.STRLEN,
+    'bitcount': Commands.BITCOUNT,
 }
