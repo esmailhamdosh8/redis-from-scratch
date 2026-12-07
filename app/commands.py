@@ -1,4 +1,5 @@
 from .config import Config, thread_config
+from .helper import *
 from collections import deque
 import time
 
@@ -166,6 +167,31 @@ class Commands:
             response = f"+{meta["type"]}\r\n".encode()
         return response
 
+    @staticmethod
+    def XADD(args: list[bytes], request_ms: int) -> bytes:
+        response = None
+        key, entry_id, *parts = args
+        if key not in Config.data:
+            Config.data[key] = [[], {"type": "stream", "create_ms": request_ms}]
+        stream, meta = Config.data[key]
+        if meta["type"] != 'stream':
+            return b"-WRONGTYPE Operation against a key holding the wrong kind of value\r\n"
+        try:
+            milliseconds, seq = generate_entry_id(entry_id, stream)
+            meta["update_ms"] = request_ms
+            stream.append([milliseconds, seq, {}])
+            entry = stream[-1][2]
+            n = len(parts)
+            for i in range(0, n, 2):
+                key_entry = parts[i]
+                val_entry = parts[i + 1]
+                entry[key_entry] = val_entry
+            processed_entry_id = f"{milliseconds}-{seq}"
+            response = f"${len(processed_entry_id)}\r\n{processed_entry_id}\r\n".encode()
+        except Exception as e:
+            response = e.args[0]
+        return response
+
 COMMAND_REGISTRY = {
     'ping': Commands.PING,
     'echo': Commands.ECHO,
@@ -178,4 +204,5 @@ COMMAND_REGISTRY = {
     'lpop': Commands.LPOP,
     'blpop': Commands.BLPOP,
     'type': Commands.TYPE,
+    'xadd': Commands.XADD,
 }
