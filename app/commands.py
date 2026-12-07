@@ -676,6 +676,35 @@ class Commands:
         distance = f"{geo_distance(long1, lat1, long2, lat2):.4f}"
         return f"${len(distance)}\r\n{distance}\r\n".encode()
 
+    
+    @staticmethod
+    def GEOSEARCH(args: list[bytes], request_ms: float) -> bytes:
+        key = args[0]
+        center_lon, center_lat = float(args[2]), float(args[3])
+        radius = float(args[5])
+        unit = args[6].lower()
+
+        if unit not in UNIT_TO_METERS:
+            return b"-ERR unsupported unit provided. please use M, KM, FT, MI\r\n"
+        radius_m = radius * UNIT_TO_METERS[unit]
+
+        if key not in Config.data:
+            return b"*0\r\n"
+        sorted_set, meta = Config.data[key]
+        if meta["type"] != "sorted_set":
+            return b"-WRONGTYPE Operation against a key holding the wrong kind of value\r\n"
+
+        matches = []
+        for _, name in sorted_set:
+            lon, lat = geo_decode(sorted_set.get_score(name))
+            if geo_distance(center_lon, center_lat, lon, lat) <= radius_m:
+                matches.append(name)
+
+        response = f"*{len(matches)}\r\n".encode()
+        for name in matches:
+            response += f"${len(name)}\r\n".encode() + name + b"\r\n"
+        return response
+
 COMMAND_REGISTRY = {
     'ping': Commands.PING,
     'echo': Commands.ECHO,
@@ -720,4 +749,5 @@ COMMAND_REGISTRY = {
     'geoadd': Commands.GEOADD,
     'geopos': Commands.GEOPOS,
     'geodist': Commands.GEODIST,
+    'geosearch': Commands.GEOSEARCH,
 }

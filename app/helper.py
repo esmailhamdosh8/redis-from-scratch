@@ -163,3 +163,6 @@ def geo_distance(lon1, lat1, lon2, lat2):
     u = math.sin((lat2r - lat1r) / 2)
     a = u * u + math.cos(lat1r) * math.cos(lat2r) * v * v
     return 2.0 * EARTH_RADIUS * math.asin(math.sqrt(a))
+
+
+UNIT_TO_METERS = {b"m": 1.0, b"km": 1000.0, b"ft": 0.3048, b"mi": 1609.34}
