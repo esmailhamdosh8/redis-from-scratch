@@ -1,3 +1,6 @@
+from .config import Config, thread_config
+
+
 def build_response(request: list[bytes], request_ms: int) -> bytes:
     command, *args = request
     command = command.decode('utf-8').lower()
@@ -17,7 +20,22 @@ class Commands:
     def ECHO(args: list[bytes], request_ms: int) -> bytes:
         return f"${len(args[0])}\r\n".encode() + args[0] + b"\r\n"
 
+    @staticmethod
+    def GET(args: list[bytes], request_ms: int) -> bytes:
+        key = args[0]
+        if key not in Config.data:
+            return b"$-1\r\n"
+        value, meta = Config.data[key]
+        if meta['type'] != 'string':
+            return b"-WRONGTYPE Operation against a key holding the wrong kind of value\r\n"
+        if "exp_ms" not in meta or request_ms - meta["update_ms"] <= meta["exp_ms"]:
+            response = f"${len(value)}\r\n".encode() + value + b"\r\n"
+        else:
+            response = b"$-1\r\n"
+        return response
+
 COMMAND_REGISTRY = {
     'ping': Commands.PING,
     'echo': Commands.ECHO,
+    'get': Commands.GET,
 }
