@@ -1,8 +1,10 @@
 import threading
 import socket
 import time
+import argparse
 from .commands import COMMAND_REGISTRY, build_response
 from .config import Config, thread_config
+
 
 def parser_helper(conn, chunk: bytes, chr: str) -> tuple[int, bytes]:
     chr_ascii = ord(chr)
@@ -54,10 +56,22 @@ def handle_connection(conn, respond_to):
     finally:
         conn.close()
 
+def get_args():
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--port', type=int, default=6379)
+    parser.add_argument('--replicaof', type=str)
+    parser.add_argument('--dir', type=str, default=os.getcwd())
+    parser.add_argument('--dbfilename', type=str)
+    parser.add_argument('--appendonly', type=str, default='no')
+    parser.add_argument('--appenddirname', type=str, default='appendonlydir')
+    parser.add_argument('--appendfilename', type=str, default='appendonly.aof')
+    parser.add_argument('--appendfsync', type=str, default='everysec')
+    return vars(parser.parse_args())
 
 def main():
-    listening_socket = socket.create_server(('localhost', 6379), reuse_port=True)
-
+    Config.args = get_args()
+    port = Config.args["port"]
+    listening_socket = socket.create_server(('localhost', port), reuse_port=True)
     while True:
         conn, _ = listening_socket.accept()
         threading.Thread(target=handle_connection, args=(conn, 'client'), daemon=True).start()
