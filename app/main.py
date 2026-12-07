@@ -87,17 +87,17 @@ def handle_connection(conn, respond_to):
         while True:
             request, buf = parser(conn, buf)
             if request:
+                command = request[0].decode("utf-8").lower()
+                if thread_config.respond_to == 'client' and Config.replica and command in Config.write_commands:
+                    conn.sendall(b"-ERR Read-Only Replica\r\n")
+                    continue
                 response = build_response(request, int(time.time() * 1000))
                 if thread_config.respond_to == 'master':
                     Config.replication_offset += len(build_command(request))
                     if request[:2] == [b"REPLCONF", b"GETACK"]:
                         conn.sendall(response)
                 elif thread_config.respond_to == 'client':
-                    command = request[0].decode("utf-8").lower()
-                    if Config.replica and command in Config.write_commands:
-                        conn.sendall(b"-ERR Read-Only Replica")
-                    else:
-                        conn.sendall(response)
+                    conn.sendall(response)
                 elif thread_config.respond_to == 'slave':
                     Config.replica_commands.append((conn, response))
     finally:

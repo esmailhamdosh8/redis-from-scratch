@@ -12,7 +12,7 @@ class Config:
     future_replicas = {}
     replicas = {}
     replica_commands = deque()
-    write_commands = ('set', 'lpush', 'rpush', 'lpop', 'blpop', 'xadd', 'incr')
+    write_commands = ('set', 'lpush', 'rpush', 'lpop', 'blpop', 'xadd', 'incr', 'zadd', 'zrem', 'setbit', 'bitop', 'geoadd')
     subscribe_commands = ('subscribe', 'unsubscribe', 'ping', 'quit', 'reset')
     replaying = False
     thread_channels = defaultdict(set)
