@@ -14,6 +14,11 @@ def build_response(request: list[bytes], request_ms: int) -> bytes:
         response = b"+QUEUED\r\n"
     elif command_func is not None:
         response = command_func(args, request_ms)
+        full_command = build_command(request)
+        if not Config.replica and command in Config.write_commands:
+            Config.replication_offset += len(full_command)
+            for conn in Config.replicas:
+                Config.replica_commands.append((conn, full_command))
     else:
         response = b"-ERR unknown command\r\n"
     return response
