@@ -130,3 +130,25 @@ def geo_score(lon, lat):
     lat_bits = int((lat + LAT_MAX) / (2 * LAT_MAX) * (1 << 26))
     lon_bits = int((lon + 180) / 360 * (1 << 26))
     return spread(lat_bits) | (spread(lon_bits) << 1)
+
+
+def squash(x):
+    x &= 0x5555555555555555
+    x = (x | (x >> 1))  & 0x3333333333333333
+    x = (x | (x >> 2))  & 0x0F0F0F0F0F0F0F0F
+    x = (x | (x >> 4))  & 0x00FF00FF00FF00FF
+    x = (x | (x >> 8))  & 0x0000FFFF0000FFFF
+    x = (x | (x >> 16)) & 0x00000000FFFFFFFF
+    return x
+
+def geo_decode(score):
+    score = int(score)
+    lat_bits = squash(score)
+    lon_bits = squash(score >> 1)
+
+    lat_lo = lat_bits / (1 << 26) * (2 * LAT_MAX) - LAT_MAX
+    lat_hi = (lat_bits + 1) / (1 << 26) * (2 * LAT_MAX) - LAT_MAX
+    lon_lo = lon_bits / (1 << 26) * 360 - 180
+    lon_hi = (lon_bits + 1) / (1 << 26) * 360 - 180
+
+    return (lon_lo + lon_hi) / 2, (lat_lo + lat_hi) / 2

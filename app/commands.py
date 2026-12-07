@@ -645,6 +645,23 @@ class Commands:
         sorted_set.add(name, score)
         return f":1\r\n".encode()
 
+    @staticmethod
+    def GEOPOS(args: list[bytes], request_ms: int) -> bytes:
+        key, names = args[0], args[1:]
+        if key not in Config.data:
+            return f"*{len(names)}\r\n".encode() + b"*-1\r\n" * len(names)
+        sorted_set, meta = Config.data[key]
+        if meta["type"] != "sorted_set":
+            return b"-WRONGTYPE Operation against a key holding the wrong kind of value\r\n"
+        response = f"*{len(names)}\r\n".encode()
+        for name in names:
+            if name not in sorted_set: 
+                response += b"*-1\r\n"
+            else:
+                long, lat = geo_decode(sorted_set.get_score(name))
+                response += f"*2\r\n${len(str(long))}\r\n{long}\r\n${len(str(lat))}\r\n{lat}\r\n".encode()
+        return response
+
 COMMAND_REGISTRY = {
     'ping': Commands.PING,
     'echo': Commands.ECHO,
@@ -687,4 +704,5 @@ COMMAND_REGISTRY = {
     'bitcount': Commands.BITCOUNT,
     'bitop': Commands.BITOP,
     'geoadd': Commands.GEOADD,
+    'geopos': Commands.GEOPOS,
 }
