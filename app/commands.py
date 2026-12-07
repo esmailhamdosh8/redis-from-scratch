@@ -10,7 +10,9 @@ def build_response(request: list[bytes], request_ms: int) -> bytes:
     command, *args = request
     command = command.decode('utf-8').lower()
     command_func = COMMAND_REGISTRY.get(command)
-    if thread_config.in_multi and command not in Config.allowed_inside_multi:
+    if len(Config.thread_channels[thread_config.conn]) >= 1 and command not in Config.subscribe_commands:
+        response = f"-ERR Can't execute '{command}': only (P|S)SUBSCRIBE / (P|S)UNSUBSCRIBE / PING / QUIT / RESET are allowed in this context\r\n".encode()
+    elif thread_config.in_multi and command not in Config.allowed_inside_multi:
         thread_config.queue.append((request, request_ms))
         response = b"+QUEUED\r\n"
     elif command_func is not None:
@@ -430,6 +432,14 @@ class Commands:
         keys = Config.RDB_FILE_KEYS
         return f"*{len(keys)}\r\n".encode() + b"\r\n".join(f"${len(key)}\r\n".encode() + key for key in keys) + b"\r\n"
 
+    @staticmethod
+    def SUBSCRIBTE(args: list[bytes], request_ms: int) -> bytes:
+        channel = args[0]
+        Config.thread_channels[thread_config.conn].add(channel)
+        return f"*3\r\n$9\r\nsubscribe\r\n${len(channel)}\r\n".encode()\
+        + channel +\
+        f"\r\n:{len(Config.thread_channels[thread_config.conn])}\r\n".encode()
+
 
 COMMAND_REGISTRY = {
     'ping': Commands.PING,
@@ -458,4 +468,5 @@ COMMAND_REGISTRY = {
     'wait': Commands.WAIT,
     'config': Commands.CONFIG,
     'keys': Commands.KEYS,
+    'subscribe': Commands.SUBSCRIBTE,
 }
