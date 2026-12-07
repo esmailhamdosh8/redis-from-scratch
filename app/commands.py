@@ -370,6 +370,17 @@ class Commands:
             Config.future_replicas[thread_config.conn]["capa"] = args[1]
         return b"+OK\r\n"
 
+    @staticmethod
+    def PSYNC(args: list[bytes], request_ms: int) -> bytes:
+        # replication_id = args[0]
+        # replication_offset = args[1]
+        empty_body = bytes.fromhex("524544495330303131fa0972656469732d76657205372e322e30fa0a72656469732d62697473c040fa056374696d65c26d08bc65fa08757365642d6d656dc2b0c41000fa08616f662d62617365c000fff06e3bfec0ff5aa2")
+        thread_config.conn.sendall(b"+FULLRESYNC " + Config.replication_id.encode() + b" 0\r\n" + f"${len(empty_body)}\r\n".encode() + empty_body)
+        Config.replicas[thread_config.conn] = Config.future_replicas[thread_config.conn]
+        del Config.future_replicas[thread_config.conn]
+        thread_config.respond_to = 'slave'
+        return b""
+
 COMMAND_REGISTRY = {
     'ping': Commands.PING,
     'echo': Commands.ECHO,
@@ -393,4 +404,5 @@ COMMAND_REGISTRY = {
     'unwatch': Commands.UNWATCH,
     'info': Commands.INFO,
     'replconf': Commands.REPLCONF,
+    'psync': Commands.PSYNC,
 }
