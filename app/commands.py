@@ -319,6 +319,16 @@ class Commands:
             thread_config.queue = deque()
         return response
 
+    @staticmethod
+    def DISCARD(args: list[bytes], request_ms: int) -> bytes:
+        if not thread_config.in_multi:
+            return b"-ERR DISCARD without MULTI\r\n"
+        else:
+            thread_config.in_multi = False
+            thread_config.queue = deque()
+            thread_config.watched_keys = {}
+            return b"+OK\r\n"
+
 COMMAND_REGISTRY = {
     'ping': Commands.PING,
     'echo': Commands.ECHO,
@@ -337,4 +347,5 @@ COMMAND_REGISTRY = {
     'incr': Commands.INCR,
     'multi': Commands.MULTI,
     'exec': Commands.EXEC,
+    'discard': Commands.DISCARD,
 }
