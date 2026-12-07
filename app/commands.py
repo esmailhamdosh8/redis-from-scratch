@@ -70,6 +70,33 @@ class Commands:
             dq.appendleft(value)
         return f":{len(dq)}\r\n".encode()
 
+    @staticmethod
+    def LRANGE(args: list[bytes], request_ms: int) -> bytes:
+        key = args[0]
+        if key not in Config.data:
+            return b"*0\r\n"
+        dq, meta = Config.data[key]
+        if meta["type"] != "lists":
+            return b"-WRONGTYPE Operation against a key holding the wrong kind of value\r\n"
+        n = len(dq)
+        def helper(x):
+            if x >= n: return n - 1
+            if x >= 0: return x
+            if -x > n: return 0
+            return x + n
+        start, stop = helper(int(args[1])), helper(int(args[2]))
+        if start > stop:
+            response = b"*0\r\n"
+        else:
+            response = f"*{stop - start + 1}\r\n".encode()
+            i = 0
+            for val in dq:
+                if i < start: i += 1; continue
+                if i > stop: break
+                response += f"${len(val)}\r\n".encode() + val + b"\r\n"
+                i += 1
+        return response
+
 COMMAND_REGISTRY = {
     'ping': Commands.PING,
     'echo': Commands.ECHO,
@@ -77,4 +104,5 @@ COMMAND_REGISTRY = {
     'set': Commands.SET,
     'rpush': Commands.RPUSH,
     'lpush': Commands.LPUSH,
+    'lrange': Commands.LRANGE,
 }
