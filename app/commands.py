@@ -486,6 +486,30 @@ class Commands:
         if value not in sorted_set: return b"$-1\r\n"
         return f":{sorted_set.index(value)}\r\n".encode()
 
+    @staticmethod
+    def ZRANGE(args: list[bytes], request_ms: int) -> bytes:
+        key, start, end = args[:3]
+        start, end = int(start), int(end)
+        if key not in Config.data: return b"*0\r\n"
+        if Config.data[key][1]["type"] != "sorted_set":
+            return b"-WRONGTYPE Operation against a key holding the wrong kind of value\r\n"
+        sorted_set = Config.data[key][0]
+        n = len(sorted_set)
+        if start >= n: return b"*0\r\n"
+        def helper(x):
+                if x >= n: return n - 1
+                if x >= 0: return x
+                if -x > n: return 0
+                return x + n
+        start, end = helper(start), helper(end)
+        if start > end: return b"*0\r\n"
+        size = end - start + 1
+        response = f"*{size}\r\n".encode()
+        for i in range(start, end + 1):
+            _, value = sorted_set[i]
+            response += f"${len(value)}\r\n".encode() + value + b"\r\n"
+        return response
+
 
 COMMAND_REGISTRY = {
     'ping': Commands.PING,
@@ -519,4 +543,5 @@ COMMAND_REGISTRY = {
     'unsubscribe': Commands.UNSUBSCRIBE,
     'zadd': Commands.ZADD,
     'zrank': Commands.ZRANK,
+    'zrange': Commands.ZRANGE,
 }
