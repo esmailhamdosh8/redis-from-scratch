@@ -386,6 +386,30 @@ class Commands:
         thread_config.respond_to = 'slave'
         return b""
 
+    @staticmethod
+    def WAIT(args: list[bytes], request_ms: int) -> bytes:
+        num_replicas = int(args[0])
+        time_to_wait = int(args[1])
+        if Config.replication_offset == 0:
+            return f":{len(Config.replicas)}\r\n".encode()
+        getack_command = b"*3\r\n$8\r\nREPLCONF\r\n$6\r\nGETACK\r\n$1\r\n*\r\n"
+        for conn in Config.replicas:
+            Config.replica_commands.append((conn, getack_command))
+        deadline = int(time.time() * 1000) + time_to_wait
+        while True:
+            num = 0
+            for replica_meta in Config.replicas.values():
+                if "offset" in replica_meta and replica_meta["offset"] >= Config.replication_offset:
+                    num += 1
+                    if num >= num_replicas: break
+            else:
+                if int(time.time() * 1000) <= deadline:
+                    time.sleep(0.01)
+                    continue
+            break
+        Config.replication_offset += len(getack_command)
+        return f":{num}\r\n".encode()
+
 COMMAND_REGISTRY = {
     'ping': Commands.PING,
     'echo': Commands.ECHO,
@@ -410,4 +434,5 @@ COMMAND_REGISTRY = {
     'info': Commands.INFO,
     'replconf': Commands.REPLCONF,
     'psync': Commands.PSYNC,
+    'wait': Commands.WAIT,
 }
