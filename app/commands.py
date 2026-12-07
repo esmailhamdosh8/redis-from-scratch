@@ -107,6 +107,24 @@ class Commands:
             return b"-WRONGTYPE Operation against a key holding the wrong kind of value\r\n"
         return f":{len(dq)}\r\n".encode()
 
+    @staticmethod
+    def LPOP(args: list[bytes], request_ms: int) -> bytes:
+        key = args[0]
+        if key not in Config.data:
+            return b"$-1\r\n"
+        dq, meta = Config.data[key]
+        if meta["type"] != 'lists':
+            return b"-WRONGTYPE Operation against a key holding the wrong kind of value\r\n"
+        if not dq:
+            return b"$-1\r\n"
+        meta["update_ms"] = request_ms
+        num_to_remove = 1 if len(args) == 1 else min(int(args[1]), len(dq))
+        response = f"*{num_to_remove}\r\n".encode() if len(args) > 1 else b""
+        for _ in range(num_to_remove):
+            pop_value = dq.popleft()
+            response += f"${len(pop_value)}\r\n".encode() + pop_value + b"\r\n"
+        return response
+
 COMMAND_REGISTRY = {
     'ping': Commands.PING,
     'echo': Commands.ECHO,
@@ -116,4 +134,5 @@ COMMAND_REGISTRY = {
     'lpush': Commands.LPUSH,
     'lrange': Commands.LRANGE,
     'llen': Commands.LLEN,
+    'lpop': Commands.LPOP,
 }
