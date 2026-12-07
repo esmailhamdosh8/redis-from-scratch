@@ -356,6 +356,20 @@ class Commands:
             info = infos[0]
         return f"${len(info)}\r\n{info}\r\n".encode()
 
+    @staticmethod
+    def REPLCONF(args: list[bytes], request_ms: int) -> bytes:
+        if args[0] == b"GETACK": # replica
+            return f"*3\r\n$8\r\nREPLCONF\r\n$3\r\nACK\r\n${len(str(Config.replication_offset))}\r\n{Config.replication_offset}\r\n".encode()
+        if args[0] == b"ACK":
+            Config.replicas[thread_config.conn]["offset"] = int(args[1])
+            return b""    
+
+        if args[0] == b"listening-port":
+            Config.future_replicas[thread_config.conn] = {"listening-port": int(args[1])}
+        elif args[0] == b"capa":
+            Config.future_replicas[thread_config.conn]["capa"] = args[1]
+        return b"+OK\r\n"
+
 COMMAND_REGISTRY = {
     'ping': Commands.PING,
     'echo': Commands.ECHO,
@@ -378,4 +392,5 @@ COMMAND_REGISTRY = {
     'watch': Commands.WATCH,
     'unwatch': Commands.UNWATCH,
     'info': Commands.INFO,
+    'replconf': Commands.REPLCONF,
 }

@@ -83,6 +83,7 @@ def get_args():
     parser.add_argument('--appendfsync', type=str, default='everysec')
     return vars(parser.parse_args())
 
+
 def main():
     Config.args = get_args()
     init_thread(None, 'client')
