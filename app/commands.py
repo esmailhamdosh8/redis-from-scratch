@@ -9,7 +9,10 @@ def build_response(request: list[bytes], request_ms: int) -> bytes:
     command, *args = request
     command = command.decode('utf-8').lower()
     command_func = COMMAND_REGISTRY.get(command)
-    if command_func is not None:
+    if thread_config.in_multi and command not in Config.allowed_inside_multi:
+        thread_config.queue.append((request, request_ms))
+        response = b"+QUEUED\r\n"
+    elif command_func is not None:
         response = command_func(args, request_ms)
     else:
         response = b"-ERR unknown command\r\n"
@@ -288,6 +291,13 @@ class Commands:
                 return b"-ERR value is not an integer or out of range\r\n"
         return b":" + Config.data[key][0] + b"\r\n"
 
+    @staticmethod
+    def MULTI(args: list[bytes], request_ms: int) -> bytes:
+        if thread_config.in_multi:
+            return b"-ERR MULTI calls can not be nested"
+        thread_config.in_multi = True
+        return b"+OK\r\n"
+
 COMMAND_REGISTRY = {
     'ping': Commands.PING,
     'echo': Commands.ECHO,
@@ -304,4 +314,5 @@ COMMAND_REGISTRY = {
     'xrange': Commands.XRANGE,
     'xread': Commands.XREAD,
     'incr': Commands.INCR,
+    'multi': Commands.MULTI,
 }
