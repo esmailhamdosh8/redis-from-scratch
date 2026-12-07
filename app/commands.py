@@ -273,6 +273,21 @@ class Commands:
                     time.sleep(0.01)
         return response
 
+    @staticmethod
+    def INCR(args: list[bytes], request_ms: int) -> bytes:
+        key = args[0]
+        if key not in Config.data:
+            Config.data[key] = [b"1", {"type": "string", "update_ms": request_ms}]
+        elif Config.data[key][1]["type"] != 'string':
+            return b"-WRONGTYPE Operation against a key holding the wrong kind of value\r\n"
+        else:
+            val = Config.data[key][0]
+            try:
+                Config.data[key][0] = str(int(val) + 1).encode()
+            except:
+                return b"-ERR value is not an integer or out of range\r\n"
+        return b":" + Config.data[key][0] + b"\r\n"
+
 COMMAND_REGISTRY = {
     'ping': Commands.PING,
     'echo': Commands.ECHO,
@@ -288,4 +303,5 @@ COMMAND_REGISTRY = {
     'xadd': Commands.XADD,
     'xrange': Commands.XRANGE,
     'xread': Commands.XREAD,
+    'incr': Commands.INCR,
 }
