@@ -476,6 +476,15 @@ class Commands:
         ans = sorted_set.add(value, score)
         return f":{ans}\r\n".encode()
 
+    @staticmethod
+    def ZRANK(args: list[bytes], request_ms: int) -> bytes:
+        key, value = args[:2]
+        if key not in Config.data: return b"$-1\r\n"
+        if Config.data[key][1]["type"] != "sorted_set": 
+            return b"-WRONGTYPE Operation against a key holding the wrong kind of value\r\n"
+        sorted_set = Config.data[key][0]
+        if value not in sorted_set: return b"$-1\r\n"
+        return f":{sorted_set.index(value)}\r\n".encode()
 
 
 COMMAND_REGISTRY = {
@@ -509,4 +518,5 @@ COMMAND_REGISTRY = {
     'publish': Commands.PUBLISH,
     'unsubscribe': Commands.UNSUBSCRIBE,
     'zadd': Commands.ZADD,
+    'zrank': Commands.ZRANK,
 }
