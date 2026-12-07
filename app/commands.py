@@ -341,6 +341,11 @@ class Commands:
                     thread_config.watched_keys[key] = None
             return b"+OK\r\n"
 
+    @staticmethod
+    def UNWATCH(args: list[bytes], request_ms: int) -> bytes:
+        thread_config.watched_keys = {}
+        return b"+OK\r\n"
+
 COMMAND_REGISTRY = {
     'ping': Commands.PING,
     'echo': Commands.ECHO,
@@ -361,4 +366,5 @@ COMMAND_REGISTRY = {
     'exec': Commands.EXEC,
     'discard': Commands.DISCARD,
     'watch': Commands.WATCH,
+    'unwatch': Commands.UNWATCH,
 }
