@@ -662,6 +662,20 @@ class Commands:
                 response += f"*2\r\n${len(str(long))}\r\n{long}\r\n${len(str(lat))}\r\n{lat}\r\n".encode()
         return response
 
+    @staticmethod
+    def GEODIST(args: list[bytes], request_ms: int) -> bytes:
+        key, name1, name2 = args[:3]
+        if key not in Config.data:
+            return b"$-1\r\n"
+        sorted_set, meta = Config.data[key]
+        if meta["type"] != "sorted_set":
+            return b"-WRONGTYPE Operation against a key holding the wrong kind of value\r\n"
+        score1, score2 = sorted_set.get_score(name1), sorted_set.get_score(name2)
+        long1, lat1 = geo_decode(score1)
+        long2, lat2 = geo_decode(score2)
+        distance = f"{geo_distance(long1, lat1, long2, lat2):.4f}"
+        return f"${len(distance)}\r\n{distance}\r\n".encode()
+
 COMMAND_REGISTRY = {
     'ping': Commands.PING,
     'echo': Commands.ECHO,
@@ -705,4 +719,5 @@ COMMAND_REGISTRY = {
     'bitop': Commands.BITOP,
     'geoadd': Commands.GEOADD,
     'geopos': Commands.GEOPOS,
+    'geodist': Commands.GEODIST,
 }

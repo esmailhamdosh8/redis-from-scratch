@@ -2,6 +2,7 @@ import time
 from .config import Config
 from sortedcontainers import SortedSet
 import os
+import math
 
 def generate_entry_id(entry_id: bytes, stream: list[list]) -> tuple[int, int]:
     ERR_ZERO = b"-ERR The ID specified in XADD must be greater than 0-0\r\n"
@@ -152,3 +153,13 @@ def geo_decode(score):
     lon_hi = (lon_bits + 1) / (1 << 26) * 360 - 180
 
     return (lon_lo + lon_hi) / 2, (lat_lo + lat_hi) / 2
+
+EARTH_RADIUS = 6372797.560856  # meters, the constant Redis uses
+
+def geo_distance(lon1, lat1, lon2, lat2):
+    lon1r, lon2r = math.radians(lon1), math.radians(lon2)
+    lat1r, lat2r = math.radians(lat1), math.radians(lat2)
+    v = math.sin((lon2r - lon1r) / 2)
+    u = math.sin((lat2r - lat1r) / 2)
+    a = u * u + math.cos(lat1r) * math.cos(lat2r) * v * v
+    return 2.0 * EARTH_RADIUS * math.asin(math.sqrt(a))
