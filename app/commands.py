@@ -530,6 +530,17 @@ class Commands:
         num = sorted_set.get_score(value)
         return f"${len(str(num))}\r\n{num}\r\n".encode()
 
+    @staticmethod
+    def ZREM(args: list[bytes], request_ms: int) -> bytes:
+        key, value = args[:2]
+        if key not in Config.data: return b":0\r\n"
+        if Config.data[key][1]["type"] != "sorted_set":
+            return b"-WRONGTYPE Operation against a key holding the wrong kind of value\r\n"
+        sorted_set = Config.data[key][0]
+        if value not in sorted_set: return b":0\r\n"
+        del sorted_set[value]
+        return b":1\r\n"
+
 COMMAND_REGISTRY = {
     'ping': Commands.PING,
     'echo': Commands.ECHO,
@@ -565,4 +576,5 @@ COMMAND_REGISTRY = {
     'zrange': Commands.ZRANGE,
     'zcard': Commands.ZCARD,
     'zscore': Commands.ZSCORE,
+    'zrem': Commands.ZREM,
 }
