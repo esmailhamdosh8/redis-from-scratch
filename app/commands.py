@@ -57,10 +57,24 @@ class Commands:
             dq.append(value)
         return f":{len(dq)}\r\n".encode()
 
+    @staticmethod
+    def LPUSH(args: list[bytes], request_ms: int) -> bytes:
+        key = args[0]
+        if key not in Config.data:
+            Config.data[key] = [deque(), {"type": "lists", "create_ms": request_ms}]
+        dq, meta = Config.data[key]
+        if meta["type"] != "lists":
+            return b"-WRONGTYPE Operation against a key holding the wrong kind of value\r\n"
+        meta["update_ms"] = request_ms        
+        for value in args[1:]:
+            dq.appendleft(value)
+        return f":{len(dq)}\r\n".encode()
+
 COMMAND_REGISTRY = {
     'ping': Commands.PING,
     'echo': Commands.ECHO,
     'get': Commands.GET,
     'set': Commands.SET,
     'rpush': Commands.RPUSH,
+    'lpush': Commands.LPUSH,
 }
