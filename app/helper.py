@@ -22,3 +22,6 @@ def generate_entry_id(entry_id: bytes, stream: list[list]) -> tuple[int, int]:
     if stream and (ms, seq) <= (last_ms, last_seq):
         raise Exception(ERR_SMALL)
     return ms, seq
+
+def build_command(parts: list[bytes]) -> bytes:
+    return f"*{len(parts)}\r\n".encode() + b"\r\n".join(f"${len(part)}\r\n".encode() + part for part in parts) + b"\r\n"

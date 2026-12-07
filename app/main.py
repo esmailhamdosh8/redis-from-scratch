@@ -6,6 +6,7 @@ import os
 from collections import deque
 from .commands import COMMAND_REGISTRY, build_response
 from .config import Config, thread_config
+from .helper import *
 
 
 def parser_helper(conn, chunk: bytes, chr: str) -> tuple[int, bytes]:
@@ -47,7 +48,6 @@ def parser(conn, buf: bytes) -> tuple[list[bytes], bytes]:
         chunk = chunk[amp + 2:]
     return request, chunk
 
-
 def init_thread(conn, respond_to):
     thread_config.in_multi = False
     thread_config.queue = deque()
@@ -58,7 +58,6 @@ def init_thread(conn, respond_to):
     thread_config.password = None
     thread_config.auth = Config.DEFAULT_AUTH
 
-
 def handle_connection(conn, respond_to):
     init_thread(conn, respond_to)
     try:
@@ -67,7 +66,18 @@ def handle_connection(conn, respond_to):
             request, buf = parser(conn, buf)
             if request:
                 response = build_response(request, int(time.time() * 1000))
-                conn.sendall(response)
+                if thread_config.respond_to == 'master':
+                    Config.replication_offset += len(build_command(request))
+                    if request[:2] == [b"REPLCONF", b"GETACK"]:
+                        conn.sendall(response)
+                elif thread_config.respond_to == 'client':
+                    command = request[0].decode("utf-8").lower()
+                    if Config.replica and command in Config.write_commands:
+                        conn.sendall(b"-ERR Read-Only Replica")
+                    else:
+                        conn.sendall(response)
+                elif thread_config.respond_to == 'slave':
+                    Config.replica_commands.append((conn, response))
     finally:
         conn.close()
 
@@ -83,11 +93,31 @@ def get_args():
     parser.add_argument('--appendfsync', type=str, default='everysec')
     return vars(parser.parse_args())
 
+def setup_communication_with_master(replicaof, port):
+    Config.replica = True
+
+    master_host, _, master_port = replicaof.partition(' ')
+    master_port = int(master_port)
+    client_socket = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    client_socket.connect((master_host, master_port))
+    client_socket.sendall(b"*1\r\n$4\r\nPING\r\n")
+    if b"+PONG\r\n" != client_socket.recv(7, socket.MSG_WAITALL): return
+    client_socket.sendall(f"*3\r\n$8\r\nREPLCONF\r\n$14\r\nlistening-port\r\n$4\r\n{port}\r\n".encode())
+    if b"+OK\r\n" != client_socket.recv(5, socket.MSG_WAITALL): return
+    client_socket.sendall(b"*3\r\n$8\r\nREPLCONF\r\n$4\r\ncapa\r\n$6\r\npsync2\r\n")
+    if b"+OK\r\n" != client_socket.recv(5, socket.MSG_WAITALL): return
+    client_socket.sendall(b"*3\r\n$5\r\nPSYNC\r\n$1\r\n?\r\n$2\r\n-1\r\n")
+    data = client_socket.recv(149, socket.MSG_WAITALL)
+    Config.replication_id = data.split(b" ")[1].decode()
+    threading.Thread(target=handle_connection, args=(client_socket, 'master'), daemon=True).start()
+
 
 def main():
     Config.args = get_args()
     init_thread(None, 'client')
     port = Config.args["port"]
+    if Config.args["replicaof"]:
+        setup_communication_with_master(Config.args["replicaof"], port)
     listening_socket = socket.create_server(('localhost', port), reuse_port=True)
     while True:
         conn, _ = listening_socket.accept()
