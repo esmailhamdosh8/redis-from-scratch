@@ -451,6 +451,13 @@ class Commands:
                 conn.sendall(f"*3\r\n$7\r\nmessage\r\n${len(channel)}\r\n".encode() + channel + f"\r\n${len(message)}\r\n".encode() + message + b"\r\n")
         return f":{ans}\r\n".encode()    
 
+    @staticmethod
+    def UNSUBSCRIBE(args: list[bytes], request_ms: int) -> bytes:
+        channel = args[0]
+        Config.thread_channels[thread_config.conn].discard(channel)
+        return f"*3\r\n$11\r\nunsubscribe\r\n${len(channel)}\r\n".encode()\
+            + channel +\
+            f"\r\n:{len(Config.thread_channels[thread_config.conn])}\r\n".encode()
 
 COMMAND_REGISTRY = {
     'ping': Commands.PING,
@@ -481,4 +488,5 @@ COMMAND_REGISTRY = {
     'keys': Commands.KEYS,
     'subscribe': Commands.SUBSCRIBTE,
     'publish': Commands.PUBLISH,
+    'unsubscribe': Commands.UNSUBSCRIBE,
 }
