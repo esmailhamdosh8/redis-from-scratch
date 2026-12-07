@@ -34,8 +34,19 @@ class Commands:
             response = b"$-1\r\n"
         return response
 
+    @staticmethod
+    def SET(args: list[bytes], request_ms: int) -> bytes:
+        key, value = args[0], args[1]
+        meta = {"type": "string", "update_ms": request_ms}
+        if len(args) > 2:
+            duration_ms = int(args[3]) if args[2] == b"PX" else 1000 * int(args[3])
+            meta["exp_ms"] = duration_ms            
+        Config.data[key] = [value, meta]
+        return b"+OK\r\n"
+
 COMMAND_REGISTRY = {
     'ping': Commands.PING,
     'echo': Commands.ECHO,
     'get': Commands.GET,
+    'set': Commands.SET,
 }
