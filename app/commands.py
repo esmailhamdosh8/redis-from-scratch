@@ -150,6 +150,22 @@ class Commands:
             time.sleep(0.01)
         return response
 
+    @staticmethod
+    def TYPE(args: list[bytes], request_ms: int) -> bytes:
+        key = args[0]
+        if key not in Config.data:
+            return b"+none\r\n"
+        
+        meta = Config.data[key][1]
+        if meta["type"] == 'string':
+            if "exp_ms" not in meta or request_ms - meta["update_ms"] <= meta["exp_ms"]:
+                response = b"+string\r\n"
+            else:
+                response = b"+none\r\n"
+        else:
+            response = f"+{meta["type"]}\r\n".encode()
+        return response
+
 COMMAND_REGISTRY = {
     'ping': Commands.PING,
     'echo': Commands.ECHO,
@@ -161,4 +177,5 @@ COMMAND_REGISTRY = {
     'llen': Commands.LLEN,
     'lpop': Commands.LPOP,
     'blpop': Commands.BLPOP,
+    'type': Commands.TYPE,
 }
