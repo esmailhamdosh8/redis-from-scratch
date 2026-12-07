@@ -631,6 +631,20 @@ class Commands:
         Config.data[dst] = [ans, {"type": "string", "update_ms": request_ms}]
         return f":{num_bytes}\r\n".encode()
 
+    @staticmethod
+    def GEOADD(args: list[bytes], request_ms: int) -> bytes:
+        key, long, lat, name = args[0], float(args[1]), float(args[2]), args[3]
+        if long < -180 or long > 180 or lat < -85.05112878 or lat > 85.05112878:
+            return f"-ERR invalid longitude,latitude pair {long},{lat}\r\n".encode()
+        if key not in Config.data:
+            Config.data[key] = [ZSET(), {"type": "sorted_set", "update_ms": request_ms}]
+        sorted_set, meta = Config.data[key]
+        if meta["type"] != "sorted_set":
+            return b"-WRONGTYPE Operation against a key holding the wrong kind of value\r\n"
+        score = geo_score(long, lat)
+        sorted_set.add(name, score)
+        return f":1\r\n".encode()
+
 COMMAND_REGISTRY = {
     'ping': Commands.PING,
     'echo': Commands.ECHO,
@@ -672,4 +686,5 @@ COMMAND_REGISTRY = {
     'strlen': Commands.STRLEN,
     'bitcount': Commands.BITCOUNT,
     'bitop': Commands.BITOP,
+    'geoadd': Commands.GEOADD,
 }

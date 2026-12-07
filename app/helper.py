@@ -113,3 +113,20 @@ class ZSET():
 
     def get_score(self, value):
         return self.scores[value]
+
+
+LAT_MAX = 85.05112878
+
+def spread(x):
+    x &= (1 << 26) - 1
+    x = (x | (x << 16)) & 0x0000FFFF0000FFFF
+    x = (x | (x << 8))  & 0x00FF00FF00FF00FF
+    x = (x | (x << 4))  & 0x0F0F0F0F0F0F0F0F
+    x = (x | (x << 2))  & 0x3333333333333333
+    x = (x | (x << 1))  & 0x5555555555555555
+    return x
+
+def geo_score(lon, lat):
+    lat_bits = int((lat + LAT_MAX) / (2 * LAT_MAX) * (1 << 26))
+    lon_bits = int((lon + 180) / 360 * (1 << 26))
+    return spread(lat_bits) | (spread(lon_bits) << 1)
