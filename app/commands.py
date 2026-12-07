@@ -2,6 +2,8 @@ from .config import Config, thread_config
 from .helper import *
 from collections import deque
 import time
+import math
+import bisect
 
 def build_response(request: list[bytes], request_ms: int) -> bytes:
     command, *args = request
@@ -192,6 +194,43 @@ class Commands:
             response = e.args[0]
         return response
 
+    @staticmethod
+    def XRANGE(args: list[bytes], request_ms: int) -> bytes:
+        key, entry_id_1, entry_id_2 = args[:3]
+        if key not in Config.data:
+            return b"*0\r\n"
+        stream, meta = Config.data[key]
+        if meta["type"] != 'stream':
+            return b"-WRONGTYPE Operation against a key holding the wrong kind of value\r\n"
+        if entry_id_1 == b"-":
+            milli_1 = 0
+            seq_1 = 0
+        elif b"-" in entry_id_1:
+            milli_1, _, seq_1 = entry_id_1.partition(b"-")
+            milli_1, seq_1 = int(milli_1), int(seq_1)
+        else:
+            milli_1 = int(entry_id_1)
+            seq_1 = 0
+
+        if entry_id_2 == b"+":
+            milli_2, seq_2 = math.inf, math.inf
+        elif b"-" in entry_id_2:
+            milli_2, _, seq_2 = entry_id_2.partition(b"-")
+            milli_2, seq_2 = int(milli_2), int(seq_2)
+        else:
+            milli_2 = int(entry_id_2)
+            seq_2 = math.inf
+        start_index = bisect.bisect_left(stream, (milli_1, seq_1), key=lambda x: (x[0], x[1]))
+        end_index = bisect.bisect_right(stream, (milli_2, seq_2), key=lambda x: (x[0], x[1])) - 1
+        response = f"*{end_index - start_index + 1}\r\n".encode()
+        for i in range(start_index, end_index + 1):
+            entry_id = f"{stream[i][0]}-{stream[i][1]}"
+            entry = stream[i][2]
+            response += f"*2\r\n${len(entry_id)}\r\n{entry_id}\r\n*{len(entry) * 2}\r\n".encode()
+            for key, val in entry.items():
+                response += f"${len(key)}\r\n".encode() + key + f"\r\n${len(val)}\r\n".encode() + val + b"\r\n"
+        return response
+
 COMMAND_REGISTRY = {
     'ping': Commands.PING,
     'echo': Commands.ECHO,
@@ -205,4 +244,5 @@ COMMAND_REGISTRY = {
     'blpop': Commands.BLPOP,
     'type': Commands.TYPE,
     'xadd': Commands.XADD,
+    'xrange': Commands.XRANGE,
 }
