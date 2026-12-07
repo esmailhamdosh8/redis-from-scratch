@@ -510,6 +510,15 @@ class Commands:
             response += f"${len(value)}\r\n".encode() + value + b"\r\n"
         return response
 
+    @staticmethod
+    def ZCARD(args: list[bytes], request_ms: int) -> bytes:
+        key = args[0]
+        if key not in Config.data: return b":0\r\n"
+        if Config.data[key][1]["type"] != "sorted_set":
+            return b"-WRONGTYPE Operation against a key holding the wrong kind of value\r\n"
+        sorted_set = Config.data[key][0]
+        return f":{len(sorted_set)}\r\n".encode()
+
 
 COMMAND_REGISTRY = {
     'ping': Commands.PING,
@@ -544,4 +553,5 @@ COMMAND_REGISTRY = {
     'zadd': Commands.ZADD,
     'zrank': Commands.ZRANK,
     'zrange': Commands.ZRANGE,
+    'zcard': Commands.ZCARD,
 }
