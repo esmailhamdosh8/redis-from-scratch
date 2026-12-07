@@ -2,6 +2,8 @@ import threading
 import socket
 import time
 import argparse
+import os
+from collections import deque
 from .commands import COMMAND_REGISTRY, build_response
 from .config import Config, thread_config
 
@@ -44,8 +46,21 @@ def parser(conn, buf: bytes) -> tuple[list[bytes], bytes]:
         request.append(chunk[:amp])
         chunk = chunk[amp + 2:]
     return request, chunk
-    
+
+
+def init_thread(conn, respond_to):
+    thread_config.in_multi = False
+    thread_config.queue = deque()
+    thread_config.watched_keys = {}
+    thread_config.conn = conn
+    thread_config.respond_to = respond_to
+    thread_config.user = "default"
+    thread_config.password = None
+    thread_config.auth = Config.DEFAULT_AUTH
+
+
 def handle_connection(conn, respond_to):
+    init_thread(conn, respond_to)
     try:
         buf = b""
         while True:
@@ -70,6 +85,7 @@ def get_args():
 
 def main():
     Config.args = get_args()
+    init_thread(None, 'client')
     port = Config.args["port"]
     listening_socket = socket.create_server(('localhost', port), reuse_port=True)
     while True:
