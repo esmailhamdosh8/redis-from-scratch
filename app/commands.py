@@ -4,6 +4,7 @@ from collections import deque
 import time
 import math
 import bisect
+import os
 
 def build_response(request: list[bytes], request_ms: int) -> bytes:
     command, *args = request
@@ -419,6 +420,17 @@ class Commands:
             return f"*2\r\n${len(args[1])}\r\n".encode() + args[1] + f"\r\n${len(argument)}\r\n{argument}\r\n".encode()
         return b"-ERR No Such Command Exists\r\n"
 
+    @staticmethod
+    def KEYS(args: list[bytes], request_ms: int) -> bytes:
+        if Config.args["dbfilename"] is None:
+            return b"*0\r\n"
+        path = os.path.join(Config.args["dir"], Config.args["dbfilename"])
+        if not os.path.exists(path): 
+            return b"*0\r\n"
+        keys = Config.RDB_FILE_KEYS
+        return f"*{len(keys)}\r\n".encode() + b"\r\n".join(f"${len(key)}\r\n".encode() + key for key in keys) + b"\r\n"
+
+
 COMMAND_REGISTRY = {
     'ping': Commands.PING,
     'echo': Commands.ECHO,
@@ -445,4 +457,5 @@ COMMAND_REGISTRY = {
     'psync': Commands.PSYNC,
     'wait': Commands.WAIT,
     'config': Commands.CONFIG,
+    'keys': Commands.KEYS,
 }
