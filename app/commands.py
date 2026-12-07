@@ -13,6 +13,11 @@ class Commands:
     def PING(args: list[bytes], request_ms: int) -> bytes:
         return b"+PONG\r\n"
 
+    @staticmethod
+    def ECHO(args: list[bytes], request_ms: int) -> bytes:
+        return f"${len(args[0])}\r\n".encode() + args[0] + b"\r\n"
+
 COMMAND_REGISTRY = {
-    'ping': Commands.PING
+    'ping': Commands.PING,
+    'echo': Commands.ECHO,
 }
