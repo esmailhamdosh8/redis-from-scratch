@@ -1,5 +1,6 @@
 import time
 from .config import Config
+from sortedcontainers import SortedSet
 import os
 
 def generate_entry_id(entry_id: bytes, stream: list[list]) -> tuple[int, int]:
@@ -74,3 +75,41 @@ class Conn:
 
     def is_empty(self):
         return len(self.binary) == 0
+
+class ZSET():
+    def __init__(self):
+        self.scores = {}
+        self.ordered = SortedSet()
+
+    def add(self, value, score):
+        ans = 1
+        if value in self.scores:
+            ans = 0
+            self.ordered.discard((self.scores[value], value))
+        self.scores[value] = score
+        self.ordered.add((score, value))
+        return ans
+
+    def __len__(self):
+        return len(self.ordered)
+
+    def __contains__(self, item):
+        return item in self.scores
+
+    def index(self, value):
+        score = self.scores[value]
+        return self.ordered.index((score, value))
+
+    def __getitem__(self, i):
+        return self.ordered[i]
+
+    def __delitem__(self, value):
+        score = self.scores[value]
+        self.ordered.remove((score, value))
+        del self.scores[value]
+
+    def __iter__(self):
+        return iter(self.ordered)
+
+    def get_score(self, value):
+        return self.scores[value]

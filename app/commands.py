@@ -463,6 +463,19 @@ class Commands:
             + channel +\
             f"\r\n:{len(Config.thread_channels[thread_config.conn])}\r\n".encode()
 
+    @staticmethod
+    def ZADD(args: list[bytes], request_ms: int) -> bytes:
+        key, score, value = args[:3]
+        if key not in Config.data:
+            Config.data[key] = [ZSET(), {"type":"sorted_set", "create_ms": request_ms}]
+        sorted_set, meta = Config.data[key]
+        if meta["type"] != 'sorted_set':
+            return b"-WRONGTYPE Operation against a key holding the wrong kind of value\r\n"
+        meta["update_ms"] = request_ms
+        score = float(score.decode('utf-8'))
+        ans = sorted_set.add(value, score)
+        return f":{ans}\r\n".encode()
+
 
 
 COMMAND_REGISTRY = {
@@ -495,4 +508,5 @@ COMMAND_REGISTRY = {
     'subscribe': Commands.SUBSCRIBTE,
     'publish': Commands.PUBLISH,
     'unsubscribe': Commands.UNSUBSCRIBE,
+    'zadd': Commands.ZADD,
 }
