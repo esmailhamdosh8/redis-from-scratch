@@ -541,6 +541,27 @@ class Commands:
         del sorted_set[value]
         return b":1\r\n"
 
+    @staticmethod
+    def SETBIT(args: list[bytes], request_ms: int) -> bytes:
+        key, offset, bit = args[0], int(args[1]), args[2]
+        if key not in Config.data:
+            Config.data[key] = [bytes(), {"type": "string", "update_ms": request_ms}]
+        bitmap, meta = Config.data[key]
+        if meta["type"] != "string":
+            return b"-WRONGTYPE Operation against a key holding the wrong kind of value\r\n"
+        bitmap = bytearray(bitmap)
+        index, pos = offset // 8, 7 - (offset % 8)                       
+        if index >= len(bitmap):                                         
+            bitmap.extend(bytes(index + 1 - len(bitmap)))                
+        old_bit = bitmap[index] & (1 << pos)                             
+        response = f":{0 if old_bit == 0 else 1}\r\n".encode()
+        if bit == b"1":
+            bitmap[index] |= (1 << pos)                                  
+        else:
+            bitmap[index] &= ~(1 << pos)     
+        Config.data[key][0] = bytes(bitmap)
+        return response
+
 COMMAND_REGISTRY = {
     'ping': Commands.PING,
     'echo': Commands.ECHO,
@@ -577,4 +598,5 @@ COMMAND_REGISTRY = {
     'zcard': Commands.ZCARD,
     'zscore': Commands.ZSCORE,
     'zrem': Commands.ZREM,
+    'setbit': Commands.SETBIT,
 }
