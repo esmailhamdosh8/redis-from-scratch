@@ -25,3 +25,19 @@ def generate_entry_id(entry_id: bytes, stream: list[list]) -> tuple[int, int]:
 
 def build_command(parts: list[bytes]) -> bytes:
     return f"*{len(parts)}\r\n".encode() + b"\r\n".join(f"${len(part)}\r\n".encode() + part for part in parts) + b"\r\n"
+
+def read_bytes(file, first_byte):
+    first_byte = int.from_bytes(first_byte)
+    if first_byte & 192 == 0: # 1100 0000
+        bytes_to_read = first_byte & 63 # 0011 1111
+    elif first_byte & 192 == 64:
+        bytes_to_read = (first_byte & 63) * 256 + int.from_bytes(file.read(1))
+    elif first_byte & 192 == 128:
+        bytes_to_read = int.from_bytes(file.read(4), byteorder='big')
+    else:
+        r6 = first_byte & 63
+        if r6 <= 2:
+            bytes_to_read = 1 << r6
+        else:
+            return b"-ERR Unsupported Number (6-bit) For 0x11\r\n"
+    return file.read(bytes_to_read)

@@ -111,10 +111,57 @@ def setup_communication_with_master(replicaof, port):
     Config.replication_id = data.split(b" ")[1].decode()
     threading.Thread(target=handle_connection, args=(client_socket, 'master'), daemon=True).start()
 
+def load_rdb(dbfilename, _dir):
+    if dbfilename is None:
+        return
+    path = os.path.join(_dir, dbfilename)
+    if not os.path.exists(path):
+        return
+    now_ms = int(time.time() * 1000)
+    with open(path, "rb") as file:
+        if file.read(9) != b"REDIS0011":
+            raise ValueError("Invalid RDB magic number")
+
+        # metadata: zero or more (FA, name, value) triples, ends at FE
+        while file.peek(1)[:1] == b"\xfa":
+            file.read(1)
+            read_bytes(file, file.read(1))  # name
+            read_bytes(file, file.read(1))  # value
+
+        if file.read(1) != b"\xfe":
+            return  # no database section
+        file.read(1)  # db index
+        if file.read(1) != b"\xfb":
+            return
+        n = file.read(1)[0]  # hash table size
+        file.read(1)         # expiry table size
+
+        for _ in range(n):
+            expire = None
+            next_byte = file.peek(1)[:1]
+            if next_byte == b"\xfc":
+                file.read(1)
+                expire = int.from_bytes(file.read(8), "little")         # absolute ms
+            elif next_byte == b"\xfd":
+                file.read(1)
+                expire = int.from_bytes(file.read(4), "little") * 1000  # absolute ms
+            value_type = file.read(1)
+            if value_type != b"\x00":
+                raise ValueError(f"Unsupported RDB value type: {value_type!r}")
+            key = read_bytes(file, file.read(1))
+            val = read_bytes(file, file.read(1))
+            if expire is not None and expire <= now_ms:
+                continue  # already expired
+            meta = {"type": "string", "update_ms": now_ms}
+            if expire is not None:
+                meta["exp_ms"] = expire - now_ms
+            Config.data[key] = [val, meta]
+            Config.RDB_FILE_KEYS.append(key)
 
 def main():
     Config.args = get_args()
     init_thread(None, 'client')
+    load_rdb(Config.args["dbfilename"], Config.args["dir"])
     port = Config.args["port"]
     if Config.args["replicaof"]:
         setup_communication_with_master(Config.args["replicaof"], port)

@@ -410,6 +410,15 @@ class Commands:
         Config.replication_offset += len(getack_command)
         return f":{num}\r\n".encode()
 
+    @staticmethod
+    def CONFIG(args: list[bytes], request_ms: int) -> bytes:
+        if args[0] == b'GET':
+            argument = Config.args.get(args[1].decode("utf-8"))
+            if argument is None:
+                return b"-ERR No Such Argument Exists\r\n"
+            return f"*2\r\n${len(args[1])}\r\n".encode() + args[1] + f"\r\n${len(argument)}\r\n{argument}\r\n".encode()
+        return b"-ERR No Such Command Exists\r\n"
+
 COMMAND_REGISTRY = {
     'ping': Commands.PING,
     'echo': Commands.ECHO,
@@ -435,4 +444,5 @@ COMMAND_REGISTRY = {
     'replconf': Commands.REPLCONF,
     'psync': Commands.PSYNC,
     'wait': Commands.WAIT,
+    'config': Commands.CONFIG,
 }
