@@ -8,6 +8,12 @@ from .commands import COMMAND_REGISTRY, build_response
 from .config import Config, thread_config
 from .helper import build_command, read_bytes, Conn
 
+def write_to_replicas():
+    while True:
+        if Config.replica_commands:
+            conn, response = Config.replica_commands.popleft()
+            conn.sendall(response)
+        time.sleep(0.01)
 
 def parser_helper(conn, chunk: bytes, chr: str) -> tuple[int, bytes]:
     chr_ascii = ord(chr)
@@ -195,6 +201,7 @@ def main():
     init_thread(None, 'client')
     load_rdb(Config.args["dbfilename"], Config.args["dir"])
     load_aof(Config.args["dir"], Config.args["appenddirname"], Config.args["appendfilename"], Config.args["appendonly"])
+    threading.Thread(target=write_to_replicas, daemon=True).start()
     port = Config.args["port"]
     if Config.args["replicaof"]:
         setup_communication_with_master(Config.args["replicaof"], port)
