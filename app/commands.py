@@ -562,6 +562,17 @@ class Commands:
         Config.data[key][0] = bytes(bitmap)
         return response
 
+    @staticmethod
+    def GETBIT(args: list[bytes], request_ms: int) -> bytes:
+        key, offset = args[0], int(args[1])
+        if key not in Config.data: return b":0\r\n"
+        val, meta = Config.data[key] # bitmap
+        if meta["type"] != "string":
+            return b"-WRONGTYPE Operation against a key holding the wrong kind of value\r\n"
+        index, pos = offset // 8, 7 - (offset % 8)                  
+        old_bit = val[index] & (1 << pos) if index < len(val) else 0
+        return f":{0 if old_bit == 0 else 1}\r\n".encode()
+
 COMMAND_REGISTRY = {
     'ping': Commands.PING,
     'echo': Commands.ECHO,
@@ -599,4 +610,5 @@ COMMAND_REGISTRY = {
     'zscore': Commands.ZSCORE,
     'zrem': Commands.ZREM,
     'setbit': Commands.SETBIT,
+    'getbit': Commands.GETBIT,
 }
