@@ -6,7 +6,7 @@ import os
 from collections import deque
 from .commands import COMMAND_REGISTRY, build_response
 from .config import Config, thread_config
-from .helper import *
+from .helper import build_command, read_bytes, Conn
 
 
 def parser_helper(conn, chunk: bytes, chr: str) -> tuple[int, bytes]:
@@ -111,6 +111,38 @@ def setup_communication_with_master(replicaof, port):
     Config.replication_id = data.split(b" ")[1].decode()
     threading.Thread(target=handle_connection, args=(client_socket, 'master'), daemon=True).start()
 
+def load_aof(_dir, append_dir, append_filename, append_only):
+    if append_only != 'yes':
+        return
+
+    dir_path = os.path.join(_dir, append_dir)
+    manifest_path = os.path.join(dir_path, append_filename + ".manifest")
+
+    if not os.path.exists(manifest_path):
+        os.makedirs(dir_path, exist_ok=True)
+        incr_name = f"{append_filename}.1.incr.aof"
+        open(os.path.join(dir_path, incr_name), 'ab').close()  # create, never truncate
+        with open(manifest_path, 'w') as f:
+            f.write(f"file {incr_name} seq 1 type i\n")
+        return
+
+    Config.replaying = True
+    try:
+        with open(manifest_path, 'r') as f:
+            for line in f:
+                parts = line.split()
+                if len(parts) < 2 or parts[-1] != 'i':
+                    continue
+                with open(os.path.join(dir_path, parts[1]), 'rb') as a_file:
+                    conn_obj = Conn(a_file.read())
+                buf = b""
+                while not conn_obj.is_empty() or buf != b"":
+                    request, buf = parser(conn_obj, buf)
+                    if request:
+                        build_response(request, int(time.time() * 1000))
+    finally:
+        Config.replaying = False
+
 def load_rdb(dbfilename, _dir):
     if dbfilename is None:
         return
@@ -162,6 +194,7 @@ def main():
     Config.args = get_args()
     init_thread(None, 'client')
     load_rdb(Config.args["dbfilename"], Config.args["dir"])
+    load_aof(Config.args["dir"], Config.args["appenddirname"], Config.args["appendfilename"], Config.args["appendonly"])
     port = Config.args["port"]
     if Config.args["replicaof"]:
         setup_communication_with_master(Config.args["replicaof"], port)

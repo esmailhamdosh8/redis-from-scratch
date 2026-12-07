@@ -1,4 +1,6 @@
 import time
+from .config import Config
+import os
 
 def generate_entry_id(entry_id: bytes, stream: list[list]) -> tuple[int, int]:
     ERR_ZERO = b"-ERR The ID specified in XADD must be greater than 0-0\r\n"
@@ -41,3 +43,34 @@ def read_bytes(file, first_byte):
         else:
             return b"-ERR Unsupported Number (6-bit) For 0x11\r\n"
     return file.read(bytes_to_read)
+
+def flush_to_disk(full_command):
+    if Config.args["appendonly"] != 'yes': return
+    dir_path = os.path.join(Config.args["dir"], Config.args["appenddirname"])
+    manifest_file = os.path.join(dir_path, Config.args["appendfilename"] + ".manifest")
+    with open(manifest_file, 'r') as file:
+        for line in file.readlines():
+            line = line.split()
+            if line[-1] != 'i': continue
+            appendonly_file = os.path.join(dir_path, line[1])
+            with open(appendonly_file, 'ab') as a_file:
+                a_file.write(full_command)
+                a_file.flush()
+                os.fsync(a_file.fileno())
+
+class Conn:
+    def __init__(self, binary):
+        self.binary = binary
+
+    def recv(self, n, MSG_WAITALL=None):
+        if n > len(self.binary):
+            if MSG_WAITALL: raise ValueError("Parse Error")
+            ret = self.binary
+            self.binary = b""
+        else:
+            ret = self.binary[:n]
+            self.binary = self.binary[n:]
+        return ret
+
+    def is_empty(self):
+        return len(self.binary) == 0

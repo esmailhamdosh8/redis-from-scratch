@@ -22,6 +22,8 @@ def build_response(request: list[bytes], request_ms: int) -> bytes:
             Config.replication_offset += len(full_command)
             for conn in Config.replicas:
                 Config.replica_commands.append((conn, full_command))
+        if command in Config.write_commands and not Config.replaying:
+            flush_to_disk(full_command)
     else:
         response = b"-ERR unknown command\r\n"
     return response
@@ -29,6 +31,8 @@ def build_response(request: list[bytes], request_ms: int) -> bytes:
 class Commands:
     @staticmethod
     def PING(args: list[bytes], request_ms: int) -> bytes:
+        if len(Config.thread_channels[thread_config.conn]) >= 1:
+            return b"*2\r\n$4\r\npong\r\n$0\r\n\r\n"
         return b"+PONG\r\n"
 
     @staticmethod
@@ -458,6 +462,8 @@ class Commands:
         return f"*3\r\n$11\r\nunsubscribe\r\n${len(channel)}\r\n".encode()\
             + channel +\
             f"\r\n:{len(Config.thread_channels[thread_config.conn])}\r\n".encode()
+
+
 
 COMMAND_REGISTRY = {
     'ping': Commands.PING,
