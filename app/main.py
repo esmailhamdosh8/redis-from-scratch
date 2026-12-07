@@ -8,6 +8,22 @@ from .commands import COMMAND_REGISTRY, build_response
 from .config import Config, thread_config
 from .helper import build_command, read_bytes, Conn
 
+def cleaning_expired_keys():
+    while True:
+        try:
+            now_ms = int(time.time() * 1000)
+            for key in list(Config.data):
+                entry = Config.data.get(key)
+                if entry is None:
+                    continue
+                meta = entry[1]
+                if "exp_ms" in meta and now_ms - meta["update_ms"] >= meta["exp_ms"]:
+                    if Config.data.get(key) is entry:
+                        Config.data.pop(key, None)
+        except Exception as e:
+            print(f"expiry thread error: {e}", flush=True)
+        time.sleep(0.01)
+
 def write_to_replicas():
     while True:
         if Config.replica_commands:
@@ -202,10 +218,13 @@ def main():
     load_rdb(Config.args["dbfilename"], Config.args["dir"])
     load_aof(Config.args["dir"], Config.args["appenddirname"], Config.args["appendfilename"], Config.args["appendonly"])
     threading.Thread(target=write_to_replicas, daemon=True).start()
+    threading.Thread(target=cleaning_expired_keys, daemon=True).start()
     port = Config.args["port"]
     if Config.args["replicaof"]:
         setup_communication_with_master(Config.args["replicaof"], port)
+
     listening_socket = socket.create_server(('localhost', port), reuse_port=True)
+
     while True:
         conn, _ = listening_socket.accept()
         threading.Thread(target=handle_connection, args=(conn, 'client'), daemon=True).start()
