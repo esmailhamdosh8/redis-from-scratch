@@ -1,5 +1,6 @@
 from .config import Config, thread_config
 from collections import deque
+import time
 
 def build_response(request: list[bytes], request_ms: int) -> bytes:
     command, *args = request
@@ -125,6 +126,30 @@ class Commands:
             response += f"${len(pop_value)}\r\n".encode() + pop_value + b"\r\n"
         return response
 
+    @staticmethod
+    def BLPOP(args: list[bytes], request_ms: int) -> bytes:
+        key = args[0]
+        if key not in Config.data:
+            Config.data[key] = [deque(), {"type": "lists", "create_ms": request_ms}]
+        dq, meta = Config.data[key]
+        if meta["type"] != "lists":
+            return b"-WRONGTYPE Operation against a key holding the wrong kind of value\r\n"
+
+        timeout = float(args[1])
+        deadline = None if timeout == 0 else time.time() + timeout
+        while True:
+            if dq:
+                meta["update_ms"] = time.time()
+                pop_value = dq.popleft()
+                response = f"*2\r\n${len(key)}\r\n".encode() + key +\
+                        f"\r\n${len(pop_value)}\r\n".encode() + pop_value + b"\r\n"
+                break
+            if deadline is not None and time.time() > deadline:
+                response = b"*-1\r\n"
+                break
+            time.sleep(0.01)
+        return response
+
 COMMAND_REGISTRY = {
     'ping': Commands.PING,
     'echo': Commands.ECHO,
@@ -135,4 +160,5 @@ COMMAND_REGISTRY = {
     'lrange': Commands.LRANGE,
     'llen': Commands.LLEN,
     'lpop': Commands.LPOP,
+    'blpop': Commands.BLPOP,
 }
