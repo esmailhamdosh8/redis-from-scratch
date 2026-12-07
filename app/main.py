@@ -1,5 +1,8 @@
 import threading
 import socket
+import time
+from .commands import COMMAND_REGISTRY, build_response
+from .config import Config, thread_config
 
 def parser_helper(conn, chunk: bytes, chr: str) -> tuple[int, bytes]:
     chr_ascii = ord(chr)
@@ -46,7 +49,8 @@ def handle_connection(conn, respond_to):
         while True:
             request, buf = parser(conn, buf)
             if request:
-                conn.sendall(b"+PONG\r\n")
+                response = build_response(request, int(time.time() * 1000))
+                conn.sendall(response)
     finally:
         conn.close()
 
