@@ -519,6 +519,16 @@ class Commands:
         sorted_set = Config.data[key][0]
         return f":{len(sorted_set)}\r\n".encode()
 
+    @staticmethod
+    def ZSCORE(args: list[bytes], request_ms: int) -> bytes:
+        key, value = args[:2]
+        if key not in Config.data: return b":0\r\n"
+        if Config.data[key][1]["type"] != "sorted_set":
+            return b"-WRONGTYPE Operation against a key holding the wrong kind of value\r\n"
+        sorted_set = Config.data[key][0]
+        if value not in sorted_set: return b"$-1\r\n"
+        num = sorted_set.get_score(value)
+        return f"${len(str(num))}\r\n{num}\r\n".encode()
 
 COMMAND_REGISTRY = {
     'ping': Commands.PING,
@@ -554,4 +564,5 @@ COMMAND_REGISTRY = {
     'zrank': Commands.ZRANK,
     'zrange': Commands.ZRANGE,
     'zcard': Commands.ZCARD,
+    'zscore': Commands.ZSCORE,
 }
