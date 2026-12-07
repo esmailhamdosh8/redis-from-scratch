@@ -734,6 +734,18 @@ class Commands:
             Config.users[user] = {"password": digest}
             return b"+OK\r\n"
 
+    @staticmethod
+    def AUTH(args: list[bytes], request_ms: int) -> bytes:
+        username, password = args[:2]
+        username = username.decode()
+        digest = hashlib.sha256(password).hexdigest()
+        if username not in Config.users or Config.users[username]["password"] != digest:
+            return b"-WRONGPASS invalid username-password pair or user is disabled.\r\n"
+        thread_config.user = username
+        thread_config.password = digest
+        thread_config.auth = True
+        return b"+OK\r\n"
+
 COMMAND_REGISTRY = {
     'ping': Commands.PING,
     'echo': Commands.ECHO,
@@ -780,4 +792,5 @@ COMMAND_REGISTRY = {
     'geodist': Commands.GEODIST,
     'geosearch': Commands.GEOSEARCH,
     'acl': Commands.ACL,
+    'auth': Commands.AUTH,
 }
