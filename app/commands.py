@@ -329,6 +329,18 @@ class Commands:
             thread_config.watched_keys = {}
             return b"+OK\r\n"
 
+    @staticmethod
+    def WATCH(args: list[bytes], request_ms: int) -> bytes:
+        if thread_config.in_multi:
+            return b"-ERR WATCH inside MULTI is not allowed\r\n"
+        else:
+            for key in args:
+                if key in Config.data:
+                    thread_config.watched_keys[key] = Config.data[key][1]["update_ms"]
+                else:
+                    thread_config.watched_keys[key] = None
+            return b"+OK\r\n"
+
 COMMAND_REGISTRY = {
     'ping': Commands.PING,
     'echo': Commands.ECHO,
@@ -348,4 +360,5 @@ COMMAND_REGISTRY = {
     'multi': Commands.MULTI,
     'exec': Commands.EXEC,
     'discard': Commands.DISCARD,
+    'watch': Commands.WATCH,
 }
